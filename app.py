@@ -48,9 +48,34 @@ def main():
     with st.sidebar:
         st.header("🔍 Stock Search")
         
-        # Stock symbol input
+        # Popular stock symbols for quick selection
+        popular_stocks = {
+            "Technology": ["AAPL", "GOOGL", "MSFT", "AMZN", "TSLA", "META", "NVDA", "NFLX"],
+            "Finance": ["JPM", "BAC", "WFC", "GS", "MS", "C", "V", "MA"],
+            "Healthcare": ["JNJ", "PFE", "UNH", "ABBV", "TMO", "MRK", "CVS", "MDT"],
+            "Energy": ["XOM", "CVX", "COP", "EOG", "SLB", "MPC", "VLO", "PSX"],
+            "Consumer": ["KO", "PEP", "WMT", "HD", "MCD", "NKE", "SBUX", "DIS"],
+            "ETFs": ["SPY", "QQQ", "IWM", "VTI", "VOO", "ARKK", "XLF", "XLE"]
+        }
+        
+        # Quick stock selection
+        st.subheader("🚀 Popular Stocks")
+        selected_category = st.selectbox("Category", list(popular_stocks.keys()))
+        
+        # Display popular stocks as buttons
+        cols = st.columns(4)
+        for i, stock in enumerate(popular_stocks[selected_category]):
+            with cols[i % 4]:
+                if st.button(stock, key=f"quick_{stock}"):
+                    st.session_state.selected_symbol = stock
+                    symbol = stock
+                    st.rerun()
+        
+        st.markdown("---")
+        
+        # Manual stock symbol input
         symbol = st.text_input(
-            "Enter Stock Symbol",
+            "Or Enter Custom Symbol",
             value=st.session_state.selected_symbol,
             placeholder="e.g., AAPL, GOOGL, MSFT",
             help="Enter a valid stock symbol (ticker)"
@@ -77,9 +102,18 @@ def main():
         # Chart type selection
         chart_type = st.selectbox(
             "Chart Type",
-            options=["Line Chart", "Candlestick Chart", "Volume Chart"],
+            options=["Line Chart", "Candlestick Chart", "Volume Chart", "Technical Indicators"],
             index=0
         )
+        
+        # Advanced indicators selection
+        if chart_type == "Technical Indicators":
+            st.subheader("📊 Indicators")
+            indicators = st.multiselect(
+                "Select Indicators",
+                options=["RSI", "MACD", "Bollinger Bands", "Stochastic", "Williams %R"],
+                default=["RSI", "MACD"]
+            )
         
         # Action buttons
         col1, col2 = st.columns(2)
@@ -280,8 +314,12 @@ def main():
             fig = chart_generator.create_line_chart(stock_data, symbol)
         elif chart_type == "Candlestick Chart":
             fig = chart_generator.create_candlestick_chart(stock_data, symbol)
-        else:  # Volume Chart
+        elif chart_type == "Volume Chart":
             fig = chart_generator.create_volume_chart(stock_data, symbol)
+        else:  # Technical Indicators
+            # Default indicators if none selected
+            selected_indicators = indicators if 'indicators' in locals() and indicators else ["RSI", "MACD"]
+            fig = chart_generator.create_advanced_indicators_chart(stock_data, symbol, selected_indicators)
         
         st.plotly_chart(fig, use_container_width=True)
         
@@ -329,66 +367,106 @@ def main():
             for insight in insights['insights']:
                 st.info(insight)
         
-        # Technical indicators
-        st.header("📈 Technical Analysis")
+        # Enhanced Technical Analysis
+        st.header("📈 Advanced Technical Analysis")
         
-        col1, col2 = st.columns(2)
+        col1, col2, col3 = st.columns(3)
         
         with col1:
-            # Moving averages
-            ma_20 = stock_data['Close'].rolling(window=20).mean().iloc[-1]
-            ma_50 = stock_data['Close'].rolling(window=50).mean().iloc[-1]
+            st.subheader("📊 Moving Averages")
+            if len(stock_data) >= 200:
+                ma_10 = stock_data['Close'].rolling(window=10).mean().iloc[-1]
+                ma_20 = stock_data['Close'].rolling(window=20).mean().iloc[-1]
+                ma_50 = stock_data['Close'].rolling(window=50).mean().iloc[-1]
+                ma_200 = stock_data['Close'].rolling(window=200).mean().iloc[-1]
+                current_price = stock_data['Close'].iloc[-1]
+                
+                st.metric("10-Day MA", f"${ma_10:.2f}", f"{((current_price - ma_10) / ma_10 * 100):.2f}%")
+                st.metric("20-Day MA", f"${ma_20:.2f}", f"{((current_price - ma_20) / ma_20 * 100):.2f}%")
+                st.metric("50-Day MA", f"${ma_50:.2f}", f"{((current_price - ma_50) / ma_50 * 100):.2f}%")
+                st.metric("200-Day MA", f"${ma_200:.2f}", f"{((current_price - ma_200) / ma_200 * 100):.2f}%")
+            else:
+                st.info("Insufficient data for all moving averages")
+        
+        with col2:
+            st.subheader("🎯 Oscillators")
             
-            st.subheader("Moving Averages")
-            st.write(f"**20-Day MA:** ${ma_20:.2f}")
-            st.write(f"**50-Day MA:** ${ma_50:.2f}")
-            
-            # RSI calculation
+            # RSI
             delta = stock_data['Close'].diff()
             gain = (delta.where(delta > 0, 0)).rolling(window=14).mean()
             loss = (-delta.where(delta < 0, 0)).rolling(window=14).mean()
             rs = gain / loss
             rsi = 100 - (100 / (1 + rs))
-            
-            st.subheader("RSI (14-day)")
             current_rsi = rsi.iloc[-1]
-            st.write(f"**Current RSI:** {current_rsi:.2f}")
             
-            if current_rsi > 70:
-                st.write("🔴 **Overbought**")
-            elif current_rsi < 30:
-                st.write("🟢 **Oversold**")
-            else:
-                st.write("🟡 **Neutral**")
+            rsi_signal = "🔴 Overbought" if current_rsi > 70 else "🟢 Oversold" if current_rsi < 30 else "🟡 Neutral"
+            st.metric("RSI (14)", f"{current_rsi:.2f}", rsi_signal)
+            
+            # Stochastic
+            if len(stock_data) >= 14:
+                k_period = 14
+                low_min = stock_data['Low'].rolling(window=k_period).min().iloc[-1]
+                high_max = stock_data['High'].rolling(window=k_period).max().iloc[-1]
+                current_close = stock_data['Close'].iloc[-1]
+                stoch_k = 100 * ((current_close - low_min) / (high_max - low_min))
+                
+                stoch_signal = "🔴 Overbought" if stoch_k > 80 else "🟢 Oversold" if stoch_k < 20 else "🟡 Neutral"
+                st.metric("Stochastic %K", f"{stoch_k:.2f}", stoch_signal)
+            
+            # Williams %R
+            if len(stock_data) >= 14:
+                period = 14
+                high_max = stock_data['High'].rolling(window=period).max().iloc[-1]
+                low_min = stock_data['Low'].rolling(window=period).min().iloc[-1]
+                williams_r = -100 * ((high_max - current_close) / (high_max - low_min))
+                
+                wr_signal = "🔴 Overbought" if williams_r > -20 else "🟢 Oversold" if williams_r < -80 else "🟡 Neutral"
+                st.metric("Williams %R", f"{williams_r:.2f}", wr_signal)
         
-        with col2:
+        with col3:
+            st.subheader("⚡ Risk & Momentum")
+            
             # Volatility
             returns = stock_data['Close'].pct_change().dropna()
-            volatility = returns.std() * np.sqrt(252) * 100  # Annualized volatility
+            volatility = returns.std() * np.sqrt(252) * 100
+            vol_signal = "⚡ High" if volatility > 30 else "🧘 Low" if volatility < 15 else "📊 Normal"
+            st.metric("Annual Volatility", f"{volatility:.2f}%", vol_signal)
             
-            st.subheader("Risk Metrics")
-            st.write(f"**Volatility (Annual):** {volatility:.2f}%")
+            # Momentum (Rate of Change)
+            if len(stock_data) >= 10:
+                roc_period = 10
+                roc = ((stock_data['Close'].iloc[-1] - stock_data['Close'].iloc[-roc_period]) / 
+                       stock_data['Close'].iloc[-roc_period] * 100)
+                roc_signal = "🚀 Strong+" if roc > 5 else "❄️ Weak-" if roc < -5 else "➡️ Neutral"
+                st.metric("10-Day Momentum", f"{roc:.2f}%", roc_signal)
             
-            # Beta calculation (using SPY as market proxy)
+            # Average True Range (ATR)
+            if len(stock_data) >= 14:
+                high_low = stock_data['High'] - stock_data['Low']
+                high_close = np.abs(stock_data['High'] - stock_data['Close'].shift())
+                low_close = np.abs(stock_data['Low'] - stock_data['Close'].shift())
+                true_range = pd.concat([high_low, high_close, low_close], axis=1).max(axis=1)
+                atr = true_range.rolling(window=14).mean().iloc[-1]
+                st.metric("ATR (14)", f"${atr:.2f}", "Volatility Measure")
+            
+            # Beta calculation
             try:
                 spy_data = yf.download("SPY", period=period_options[selected_period], progress=False)
                 spy_returns = spy_data['Close'].pct_change().dropna()
-                
-                # Align dates
                 common_dates = returns.index.intersection(spy_returns.index)
+                
                 if len(common_dates) > 10:
                     stock_aligned = returns.loc[common_dates]
                     spy_aligned = spy_returns.loc[common_dates]
-                    
                     covariance = np.cov(stock_aligned, spy_aligned)[0][1]
                     spy_variance = np.var(spy_aligned)
                     beta = covariance / spy_variance
-                    
-                    st.write(f"**Beta (vs SPY):** {beta:.2f}")
+                    beta_signal = "🔥 High Risk" if beta > 1.5 else "🛡️ Low Risk" if beta < 0.5 else "📊 Market Risk"
+                    st.metric("Beta (vs SPY)", f"{beta:.2f}", beta_signal)
                 else:
-                    st.write("**Beta:** N/A")
+                    st.metric("Beta", "N/A", "Insufficient Data")
             except:
-                st.write("**Beta:** N/A")
+                st.metric("Beta", "N/A", "Data Error")
         
         # Data table
         st.header("📋 Historical Data")

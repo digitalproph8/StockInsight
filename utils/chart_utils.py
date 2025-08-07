@@ -368,3 +368,166 @@ class ChartGenerator:
         fig.add_hline(y=0, line_dash="dash", line_color=self.colors['secondary_text'], opacity=0.7)
         
         return fig
+    
+    def create_advanced_indicators_chart(self, data, symbol, indicators, height=800):
+        """
+        Create an advanced chart with multiple technical indicators
+        
+        Args:
+            data (pd.DataFrame): Stock data
+            symbol (str): Stock symbol
+            indicators (list): List of indicators to display
+            height (int): Chart height in pixels
+        
+        Returns:
+            plotly.graph_objects.Figure: Advanced indicators chart
+        """
+        # Calculate number of subplots based on indicators
+        num_plots = len(indicators) + 1  # +1 for price chart
+        
+        fig = make_subplots(
+            rows=num_plots, cols=1,
+            shared_xaxes=True,
+            vertical_spacing=0.02,
+            subplot_titles=[f'{symbol} Price'] + indicators,
+            row_heights=[0.4] + [0.6/len(indicators)] * len(indicators)
+        )
+        
+        # Add price candlestick chart
+        fig.add_trace(
+            go.Candlestick(
+                x=data.index,
+                open=data['Open'],
+                high=data['High'],
+                low=data['Low'],
+                close=data['Close'],
+                name='Price',
+                increasing_line_color=self.colors['success'],
+                decreasing_line_color=self.colors['error']
+            ),
+            row=1, col=1
+        )
+        
+        # Add Bollinger Bands if selected
+        if 'Bollinger Bands' in indicators:
+            bb_period = 20
+            bb_std = 2
+            sma = data['Close'].rolling(window=bb_period).mean()
+            std = data['Close'].rolling(window=bb_period).std()
+            bb_upper = sma + (std * bb_std)
+            bb_lower = sma - (std * bb_std)
+            
+            fig.add_trace(
+                go.Scatter(x=data.index, y=bb_upper, name='BB Upper', 
+                          line=dict(color=self.colors['accent'], dash='dash'), opacity=0.7),
+                row=1, col=1
+            )
+            fig.add_trace(
+                go.Scatter(x=data.index, y=bb_lower, name='BB Lower', 
+                          line=dict(color=self.colors['accent'], dash='dash'), opacity=0.7, 
+                          fill='tonexty', fillcolor='rgba(0, 212, 170, 0.1)'),
+                row=1, col=1
+            )
+        
+        # Add indicators to subplots
+        current_row = 2
+        
+        for indicator in indicators:
+            if indicator == "RSI":
+                # Calculate RSI
+                delta = data['Close'].diff()
+                gain = (delta.where(delta > 0, 0)).rolling(window=14).mean()
+                loss = (-delta.where(delta < 0, 0)).rolling(window=14).mean()
+                rs = gain / loss
+                rsi = 100 - (100 / (1 + rs))
+                
+                fig.add_trace(
+                    go.Scatter(x=data.index, y=rsi, name='RSI', 
+                              line=dict(color=self.colors['accent'])),
+                    row=current_row, col=1
+                )
+                fig.add_hline(y=70, line_dash="dash", line_color=self.colors['error'], 
+                             row=current_row, col=1)
+                fig.add_hline(y=30, line_dash="dash", line_color=self.colors['success'], 
+                             row=current_row, col=1)
+                fig.update_yaxes(range=[0, 100], row=current_row, col=1)
+                
+            elif indicator == "MACD":
+                # Calculate MACD
+                exp1 = data['Close'].ewm(span=12, adjust=False).mean()
+                exp2 = data['Close'].ewm(span=26, adjust=False).mean()
+                macd = exp1 - exp2
+                signal = macd.ewm(span=9, adjust=False).mean()
+                histogram = macd - signal
+                
+                fig.add_trace(
+                    go.Scatter(x=data.index, y=macd, name='MACD', 
+                              line=dict(color=self.colors['accent'])),
+                    row=current_row, col=1
+                )
+                fig.add_trace(
+                    go.Scatter(x=data.index, y=signal, name='Signal', 
+                              line=dict(color=self.colors['error'])),
+                    row=current_row, col=1
+                )
+                fig.add_trace(
+                    go.Bar(x=data.index, y=histogram, name='Histogram', 
+                          marker_color=self.colors['secondary_text'], opacity=0.6),
+                    row=current_row, col=1
+                )
+                
+            elif indicator == "Stochastic":
+                # Calculate Stochastic Oscillator
+                k_period = 14
+                d_period = 3
+                low_min = data['Low'].rolling(window=k_period).min()
+                high_max = data['High'].rolling(window=k_period).max()
+                k_percent = 100 * ((data['Close'] - low_min) / (high_max - low_min))
+                d_percent = k_percent.rolling(window=d_period).mean()
+                
+                fig.add_trace(
+                    go.Scatter(x=data.index, y=k_percent, name='%K', 
+                              line=dict(color=self.colors['accent'])),
+                    row=current_row, col=1
+                )
+                fig.add_trace(
+                    go.Scatter(x=data.index, y=d_percent, name='%D', 
+                              line=dict(color=self.colors['error'])),
+                    row=current_row, col=1
+                )
+                fig.add_hline(y=80, line_dash="dash", line_color=self.colors['error'], 
+                             row=current_row, col=1)
+                fig.add_hline(y=20, line_dash="dash", line_color=self.colors['success'], 
+                             row=current_row, col=1)
+                fig.update_yaxes(range=[0, 100], row=current_row, col=1)
+                
+            elif indicator == "Williams %R":
+                # Calculate Williams %R
+                period = 14
+                high_max = data['High'].rolling(window=period).max()
+                low_min = data['Low'].rolling(window=period).min()
+                williams_r = -100 * ((high_max - data['Close']) / (high_max - low_min))
+                
+                fig.add_trace(
+                    go.Scatter(x=data.index, y=williams_r, name='Williams %R', 
+                              line=dict(color=self.colors['accent'])),
+                    row=current_row, col=1
+                )
+                fig.add_hline(y=-20, line_dash="dash", line_color=self.colors['error'], 
+                             row=current_row, col=1)
+                fig.add_hline(y=-80, line_dash="dash", line_color=self.colors['success'], 
+                             row=current_row, col=1)
+                fig.update_yaxes(range=[-100, 0], row=current_row, col=1)
+            
+            if indicator != "Bollinger Bands":  # BB is added to price chart
+                current_row += 1
+        
+        # Update layout
+        fig.update_layout(
+            height=height,
+            **self.layout_template,
+            showlegend=True,
+            xaxis_rangeslider_visible=False
+        )
+        
+        return fig
