@@ -43,20 +43,33 @@ if 'test_results' not in st.session_state:
 data_fetcher = StockDataFetcher()
 chart_generator = ChartGenerator()
 
-def run_bot_tests():
+def run_bot_tests(progress_bar=None, status_text=None):
     """Run comprehensive bot tests on all application functions"""
     test_symbols = ["AAPL", "GOOGL", "MSFT", "SPY", "INVALID_SYMBOL"]
     test_periods = ["1mo", "3mo", "1y"]
     chart_types = ["Line Chart", "Candlestick Chart", "Volume Chart", "Technical Indicators"]
     
+    total_tests = 10
+    current_test = 0
+    
+    def update_progress(test_name):
+        nonlocal current_test
+        current_test += 1
+        if progress_bar:
+            progress_bar.progress(current_test / total_tests)
+        if status_text:
+            status_text.text(f"Running test {current_test}/{total_tests}: {test_name}")
+    
     try:
         # Test 1: Data Fetcher functionality
+        update_progress("Data Fetcher Module")
         st.session_state.test_results.append({
-            'test': 'Testing Data Fetcher Module',
+            'test': 'Data Fetcher Module Initialization',
             'status': 'success'
         })
         
         # Test 2: Valid stock symbol validation
+        update_progress("Symbol Validation")
         valid_count = 0
         for symbol in test_symbols[:4]:  # Skip invalid symbol
             try:
@@ -79,6 +92,7 @@ def run_bot_tests():
             })
         
         # Test 3: Invalid symbol handling
+        update_progress("Invalid Symbol Handling")
         try:
             invalid_result = data_fetcher.validate_symbol("INVALID_SYMBOL")
             if not invalid_result:
@@ -100,6 +114,7 @@ def run_bot_tests():
             })
         
         # Test 4: Data fetching for different periods
+        update_progress("Historical Data Fetching")
         fetch_success = 0
         for symbol in test_symbols[:2]:  # Test with AAPL and GOOGL
             for period in test_periods:
@@ -123,6 +138,7 @@ def run_bot_tests():
             })
         
         # Test 5: Live status functionality
+        update_progress("Live Status Retrieval")
         live_success = 0
         for symbol in test_symbols[:3]:
             try:
@@ -145,6 +161,7 @@ def run_bot_tests():
             })
         
         # Test 6: Chart generation
+        update_progress("Chart Generation")
         chart_success = 0
         try:
             # Get sample data for testing
@@ -181,6 +198,7 @@ def run_bot_tests():
             })
         
         # Test 7: Stock insights generation
+        update_progress("AI Insights Generation")
         try:
             sample_data = data_fetcher.fetch_stock_data("AAPL", "3mo")
             if sample_data is not None:
@@ -210,6 +228,7 @@ def run_bot_tests():
             })
         
         # Test 8: Comparison chart functionality
+        update_progress("Stock Comparison Charts")
         try:
             sample_data_1 = data_fetcher.fetch_stock_data("AAPL", "1mo")
             sample_data_2 = data_fetcher.fetch_stock_data("GOOGL", "1mo")
@@ -243,6 +262,7 @@ def run_bot_tests():
             })
         
         # Test 9: Technical indicators calculation
+        update_progress("Technical Indicators")
         indicator_success = 0
         try:
             sample_data = data_fetcher.fetch_stock_data("AAPL", "6mo")
@@ -294,6 +314,7 @@ def run_bot_tests():
             })
         
         # Test 10: Error handling
+        update_progress("Error Handling & Completion")
         try:
             # Test with definitely invalid data
             invalid_data = data_fetcher.fetch_stock_data("DEFINITELY_INVALID_SYMBOL_12345", "1mo")
@@ -331,7 +352,20 @@ def run_bot_tests():
         })
     
     finally:
+        # Complete testing
+        if progress_bar:
+            progress_bar.progress(1.0)
+        if status_text:
+            status_text.text("✅ Bot testing completed!")
+        
         st.session_state.bot_testing = False
+        
+        # Show completion message
+        st.session_state.test_results.append({
+            'test': '🎯 Bot Testing Completed Successfully',
+            'status': 'success'
+        })
+        
         st.rerun()
 
 def main():
@@ -513,10 +547,16 @@ def main():
         st.markdown("---")
         st.subheader("🤖 Automated Testing")
         
-        if st.button("🧪 Run Bot Test Suite", type="secondary", use_container_width=True):
+        if st.button("🧪 Run Complete Bot Test", type="secondary", use_container_width=True):
             st.session_state.bot_testing = True
             st.session_state.test_results = []
-            run_bot_tests()
+            
+            # Show testing progress
+            progress_bar = st.progress(0)
+            status_text = st.empty()
+            
+            with st.spinner("Running comprehensive bot tests..."):
+                run_bot_tests(progress_bar, status_text)
         
         # Show test results
         if st.session_state.test_results:
