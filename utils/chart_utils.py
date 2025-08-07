@@ -307,3 +307,64 @@ class ChartGenerator:
         fig.update_xaxes(title_text="Date", row=2, col=1)
         
         return fig
+    
+    def create_comparison_chart(self, watchlist_data, symbols, height=600):
+        """
+        Create a comparison chart for multiple stocks (normalized prices)
+        
+        Args:
+            watchlist_data (dict): Dictionary of stock data for each symbol
+            symbols (list): List of stock symbols to compare
+            height (int): Chart height in pixels
+        
+        Returns:
+            plotly.graph_objects.Figure: Comparison chart
+        """
+        fig = go.Figure()
+        
+        # Define colors for different stocks
+        colors = [self.colors['accent'], self.colors['success'], self.colors['error'], 
+                 '#FF9800', '#9C27B0', '#3F51B5', '#009688', '#795548']
+        
+        for i, symbol in enumerate(symbols):
+            if symbol in watchlist_data:
+                data = watchlist_data[symbol]
+                
+                # Normalize prices to percentage change from first day
+                normalized_prices = ((data['Close'] / data['Close'].iloc[0]) - 1) * 100
+                
+                color = colors[i % len(colors)]
+                
+                fig.add_trace(go.Scatter(
+                    x=data.index,
+                    y=normalized_prices,
+                    mode='lines',
+                    name=symbol,
+                    line=dict(color=color, width=2),
+                    hovertemplate=f'<b>{symbol}</b><br>' +
+                                 '%{x}<br>' +
+                                 'Change: %{y:.2f}%<extra></extra>'
+                ))
+        
+        # Update layout
+        fig.update_layout(
+            title='Stock Performance Comparison (Normalized)',
+            xaxis_title='Date',
+            yaxis_title='Percentage Change (%)',
+            height=height,
+            **self.layout_template,
+            showlegend=True,
+            legend=dict(
+                bgcolor='rgba(45, 45, 48, 0.8)',
+                bordercolor=self.colors['secondary_text'],
+                borderwidth=1,
+                x=0.02,
+                y=0.98
+            ),
+            hovermode='x unified'
+        )
+        
+        # Add horizontal line at 0%
+        fig.add_hline(y=0, line_dash="dash", line_color=self.colors['secondary_text'], opacity=0.7)
+        
+        return fig

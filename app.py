@@ -27,6 +27,12 @@ if 'stock_data' not in st.session_state:
     st.session_state.stock_data = None
 if 'selected_symbol' not in st.session_state:
     st.session_state.selected_symbol = ""
+if 'watchlist' not in st.session_state:
+    st.session_state.watchlist = []
+if 'watchlist_data' not in st.session_state:
+    st.session_state.watchlist_data = {}
+if 'show_comparison' not in st.session_state:
+    st.session_state.show_comparison = False
 
 # Initialize utilities
 data_fetcher = StockDataFetcher()
@@ -74,22 +80,125 @@ def main():
             index=0
         )
         
-        # Fetch data button
-        if st.button("📊 Analyze Stock", type="primary", use_container_width=True):
-            if symbol:
-                with st.spinner("Fetching stock data..."):
-                    try:
-                        stock_data = data_fetcher.fetch_stock_data(symbol, period_options[selected_period])
-                        if stock_data is not None:
-                            st.session_state.stock_data = stock_data
-                            st.session_state.selected_symbol = symbol
-                            st.success(f"✅ Data loaded for {symbol}")
-                        else:
-                            st.error("❌ Invalid stock symbol or no data available")
-                    except Exception as e:
-                        st.error(f"❌ Error fetching data: {str(e)}")
-            else:
-                st.warning("⚠️ Please enter a stock symbol")
+        # Action buttons
+        col1, col2 = st.columns(2)
+        
+        with col1:
+            if st.button("📊 Analyze Stock", type="primary", use_container_width=True):
+                if symbol:
+                    with st.spinner("Fetching stock data..."):
+                        try:
+                            stock_data = data_fetcher.fetch_stock_data(symbol, period_options[selected_period])
+                            if stock_data is not None:
+                                st.session_state.stock_data = stock_data
+                                st.session_state.selected_symbol = symbol
+                                st.success(f"✅ Data loaded for {symbol}")
+                            else:
+                                st.error("❌ Invalid stock symbol or no data available")
+                        except Exception as e:
+                            st.error(f"❌ Error fetching data: {str(e)}")
+                else:
+                    st.warning("⚠️ Please enter a stock symbol")
+        
+        with col2:
+            if st.button("➕ Add to Watchlist", use_container_width=True):
+                if symbol and symbol not in st.session_state.watchlist:
+                    with st.spinner(f"Adding {symbol} to watchlist..."):
+                        try:
+                            stock_data = data_fetcher.fetch_stock_data(symbol, period_options[selected_period])
+                            if stock_data is not None:
+                                st.session_state.watchlist.append(symbol)
+                                st.session_state.watchlist_data[symbol] = stock_data
+                                st.success(f"✅ {symbol} added to watchlist")
+                            else:
+                                st.error("❌ Invalid stock symbol")
+                        except Exception as e:
+                            st.error(f"❌ Error adding stock: {str(e)}")
+                elif symbol in st.session_state.watchlist:
+                    st.warning(f"⚠️ {symbol} is already in watchlist")
+                else:
+                    st.warning("⚠️ Please enter a stock symbol")
+        
+        # Watchlist management
+        if st.session_state.watchlist:
+            st.markdown("---")
+            st.subheader("📋 My Watchlist")
+            
+            # Display watchlist stocks
+            for i, watch_symbol in enumerate(st.session_state.watchlist):
+                col1, col2, col3 = st.columns([3, 1, 1])
+                
+                with col1:
+                    if watch_symbol in st.session_state.watchlist_data:
+                        current_price = st.session_state.watchlist_data[watch_symbol]['Close'].iloc[-1]
+                        st.write(f"**{watch_symbol}** - ${current_price:.2f}")
+                    else:
+                        st.write(f"**{watch_symbol}**")
+                
+                with col2:
+                    if st.button("📊", key=f"analyze_{i}", help=f"Analyze {watch_symbol}"):
+                        st.session_state.stock_data = st.session_state.watchlist_data[watch_symbol]
+                        st.session_state.selected_symbol = watch_symbol
+                        st.rerun()
+                
+                with col3:
+                    if st.button("🗑️", key=f"remove_{i}", help=f"Remove {watch_symbol}"):
+                        st.session_state.watchlist.remove(watch_symbol)
+                        if watch_symbol in st.session_state.watchlist_data:
+                            del st.session_state.watchlist_data[watch_symbol]
+                        st.rerun()
+            
+            # Compare stocks button
+            if len(st.session_state.watchlist) >= 2:
+                if st.button("📈 Compare All Stocks", type="secondary", use_container_width=True):
+                    st.session_state.show_comparison = True
+    
+    # Stock comparison section
+    if st.session_state.get('show_comparison', False) and len(st.session_state.watchlist) >= 2:
+        st.header("📊 Stock Comparison")
+        
+        # Create comparison chart
+        comparison_fig = chart_generator.create_comparison_chart(
+            st.session_state.watchlist_data, 
+            list(st.session_state.watchlist)
+        )
+        st.plotly_chart(comparison_fig, use_container_width=True)
+        
+        # Comparison metrics table
+        st.subheader("📈 Comparison Metrics")
+        comparison_data = []
+        
+        for symbol in st.session_state.watchlist:
+            if symbol in st.session_state.watchlist_data:
+                data = st.session_state.watchlist_data[symbol]
+                current_price = data['Close'].iloc[-1]
+                if len(data) >= 2:
+                    prev_price = data['Close'].iloc[-2]
+                    change_pct = ((current_price - prev_price) / prev_price * 100)
+                else:
+                    change_pct = 0
+                
+                high_52w = data['High'].max()
+                low_52w = data['Low'].min()
+                volume = data['Volume'].iloc[-1]
+                
+                comparison_data.append({
+                    'Symbol': symbol,
+                    'Current Price': f"${current_price:.2f}",
+                    'Change %': f"{change_pct:.2f}%",
+                    '52W High': f"${high_52w:.2f}",
+                    '52W Low': f"${low_52w:.2f}",
+                    'Volume': f"{volume:,.0f}"
+                })
+        
+        comparison_df = pd.DataFrame(comparison_data)
+        st.dataframe(comparison_df, use_container_width=True)
+        
+        if st.button("❌ Close Comparison", use_container_width=True):
+            st.session_state.show_comparison = False
+            st.rerun()
+        
+        st.markdown("---")
     
     # Main content area
     if st.session_state.stock_data is not None:
