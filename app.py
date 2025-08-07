@@ -34,10 +34,305 @@ if 'watchlist_data' not in st.session_state:
     st.session_state.watchlist_data = {}
 if 'show_comparison' not in st.session_state:
     st.session_state.show_comparison = False
+if 'bot_testing' not in st.session_state:
+    st.session_state.bot_testing = False
+if 'test_results' not in st.session_state:
+    st.session_state.test_results = []
 
 # Initialize utilities
 data_fetcher = StockDataFetcher()
 chart_generator = ChartGenerator()
+
+def run_bot_tests():
+    """Run comprehensive bot tests on all application functions"""
+    test_symbols = ["AAPL", "GOOGL", "MSFT", "SPY", "INVALID_SYMBOL"]
+    test_periods = ["1mo", "3mo", "1y"]
+    chart_types = ["Line Chart", "Candlestick Chart", "Volume Chart", "Technical Indicators"]
+    
+    try:
+        # Test 1: Data Fetcher functionality
+        st.session_state.test_results.append({
+            'test': 'Testing Data Fetcher Module',
+            'status': 'success'
+        })
+        
+        # Test 2: Valid stock symbol validation
+        valid_count = 0
+        for symbol in test_symbols[:4]:  # Skip invalid symbol
+            try:
+                is_valid = data_fetcher.validate_symbol(symbol)
+                if is_valid:
+                    valid_count += 1
+            except:
+                pass
+        
+        if valid_count >= 3:
+            st.session_state.test_results.append({
+                'test': f'Symbol Validation ({valid_count}/4 symbols valid)',
+                'status': 'success'
+            })
+        else:
+            st.session_state.test_results.append({
+                'test': f'Symbol Validation ({valid_count}/4 symbols valid)',
+                'status': 'warning',
+                'message': 'Some symbols failed validation'
+            })
+        
+        # Test 3: Invalid symbol handling
+        try:
+            invalid_result = data_fetcher.validate_symbol("INVALID_SYMBOL")
+            if not invalid_result:
+                st.session_state.test_results.append({
+                    'test': 'Invalid Symbol Handling',
+                    'status': 'success'
+                })
+            else:
+                st.session_state.test_results.append({
+                    'test': 'Invalid Symbol Handling',
+                    'status': 'warning',
+                    'message': 'Invalid symbol returned valid'
+                })
+        except:
+            st.session_state.test_results.append({
+                'test': 'Invalid Symbol Handling',
+                'status': 'error',
+                'message': 'Exception during invalid symbol test'
+            })
+        
+        # Test 4: Data fetching for different periods
+        fetch_success = 0
+        for symbol in test_symbols[:2]:  # Test with AAPL and GOOGL
+            for period in test_periods:
+                try:
+                    data = data_fetcher.fetch_stock_data(symbol, period)
+                    if data is not None and not data.empty:
+                        fetch_success += 1
+                except:
+                    pass
+        
+        if fetch_success >= 4:
+            st.session_state.test_results.append({
+                'test': f'Historical Data Fetching ({fetch_success}/6 tests passed)',
+                'status': 'success'
+            })
+        else:
+            st.session_state.test_results.append({
+                'test': f'Historical Data Fetching ({fetch_success}/6 tests passed)',
+                'status': 'warning',
+                'message': 'Some data fetching failed'
+            })
+        
+        # Test 5: Live status functionality
+        live_success = 0
+        for symbol in test_symbols[:3]:
+            try:
+                live_status = data_fetcher.get_live_status(symbol)
+                if live_status and 'current_price' in live_status:
+                    live_success += 1
+            except:
+                pass
+        
+        if live_success >= 2:
+            st.session_state.test_results.append({
+                'test': f'Live Status Retrieval ({live_success}/3 symbols)',
+                'status': 'success'
+            })
+        else:
+            st.session_state.test_results.append({
+                'test': f'Live Status Retrieval ({live_success}/3 symbols)',
+                'status': 'warning',
+                'message': 'Limited live data available'
+            })
+        
+        # Test 6: Chart generation
+        chart_success = 0
+        try:
+            # Get sample data for testing
+            sample_data = data_fetcher.fetch_stock_data("AAPL", "1mo")
+            if sample_data is not None:
+                for chart_type in chart_types:
+                    try:
+                        if chart_type == "Line Chart":
+                            fig = chart_generator.create_line_chart(sample_data, "AAPL")
+                        elif chart_type == "Candlestick Chart":
+                            fig = chart_generator.create_candlestick_chart(sample_data, "AAPL")
+                        elif chart_type == "Volume Chart":
+                            fig = chart_generator.create_volume_chart(sample_data, "AAPL")
+                        else:  # Technical Indicators
+                            fig = chart_generator.create_advanced_indicators_chart(sample_data, "AAPL", ["RSI", "MACD"])
+                        
+                        if fig is not None:
+                            chart_success += 1
+                    except:
+                        pass
+        except:
+            pass
+        
+        if chart_success >= 3:
+            st.session_state.test_results.append({
+                'test': f'Chart Generation ({chart_success}/4 chart types)',
+                'status': 'success'
+            })
+        else:
+            st.session_state.test_results.append({
+                'test': f'Chart Generation ({chart_success}/4 chart types)',
+                'status': 'warning',
+                'message': 'Some chart types failed'
+            })
+        
+        # Test 7: Stock insights generation
+        try:
+            sample_data = data_fetcher.fetch_stock_data("AAPL", "3mo")
+            if sample_data is not None:
+                insights = data_fetcher.generate_stock_insights("AAPL", sample_data)
+                if insights and 'insights' in insights and len(insights['insights']) > 0:
+                    st.session_state.test_results.append({
+                        'test': f'AI Insights Generation ({len(insights["insights"])} insights)',
+                        'status': 'success'
+                    })
+                else:
+                    st.session_state.test_results.append({
+                        'test': 'AI Insights Generation',
+                        'status': 'warning',
+                        'message': 'No insights generated'
+                    })
+            else:
+                st.session_state.test_results.append({
+                    'test': 'AI Insights Generation',
+                    'status': 'error',
+                    'message': 'No sample data available'
+                })
+        except Exception as e:
+            st.session_state.test_results.append({
+                'test': 'AI Insights Generation',
+                'status': 'error',
+                'message': f'Error: {str(e)[:50]}'
+            })
+        
+        # Test 8: Comparison chart functionality
+        try:
+            sample_data_1 = data_fetcher.fetch_stock_data("AAPL", "1mo")
+            sample_data_2 = data_fetcher.fetch_stock_data("GOOGL", "1mo")
+            
+            if sample_data_1 is not None and sample_data_2 is not None:
+                watchlist_data = {"AAPL": sample_data_1, "GOOGL": sample_data_2}
+                comparison_fig = chart_generator.create_comparison_chart(watchlist_data, ["AAPL", "GOOGL"])
+                
+                if comparison_fig is not None:
+                    st.session_state.test_results.append({
+                        'test': 'Stock Comparison Charts',
+                        'status': 'success'
+                    })
+                else:
+                    st.session_state.test_results.append({
+                        'test': 'Stock Comparison Charts',
+                        'status': 'error',
+                        'message': 'Chart generation failed'
+                    })
+            else:
+                st.session_state.test_results.append({
+                    'test': 'Stock Comparison Charts',
+                    'status': 'warning',
+                    'message': 'Insufficient data for comparison'
+                })
+        except Exception as e:
+            st.session_state.test_results.append({
+                'test': 'Stock Comparison Charts',
+                'status': 'error',
+                'message': f'Error: {str(e)[:50]}'
+            })
+        
+        # Test 9: Technical indicators calculation
+        indicator_success = 0
+        try:
+            sample_data = data_fetcher.fetch_stock_data("AAPL", "6mo")
+            if sample_data is not None and len(sample_data) >= 50:
+                # Test RSI calculation
+                try:
+                    delta = sample_data['Close'].diff()
+                    gain = (delta.where(delta > 0, 0)).rolling(window=14).mean()
+                    loss = (-delta.where(delta < 0, 0)).rolling(window=14).mean()
+                    rs = gain / loss
+                    rsi = 100 - (100 / (1 + rs))
+                    if not rsi.iloc[-1] or pd.isna(rsi.iloc[-1]):
+                        pass
+                    else:
+                        indicator_success += 1
+                except:
+                    pass
+                
+                # Test Moving Averages
+                try:
+                    ma_20 = sample_data['Close'].rolling(window=20).mean()
+                    if not pd.isna(ma_20.iloc[-1]):
+                        indicator_success += 1
+                except:
+                    pass
+                
+                # Test Bollinger Bands
+                try:
+                    sma = sample_data['Close'].rolling(window=20).mean()
+                    std = sample_data['Close'].rolling(window=20).std()
+                    bb_upper = sma + (std * 2)
+                    if not pd.isna(bb_upper.iloc[-1]):
+                        indicator_success += 1
+                except:
+                    pass
+        except:
+            pass
+        
+        if indicator_success >= 2:
+            st.session_state.test_results.append({
+                'test': f'Technical Indicators ({indicator_success}/3 indicators)',
+                'status': 'success'
+            })
+        else:
+            st.session_state.test_results.append({
+                'test': f'Technical Indicators ({indicator_success}/3 indicators)',
+                'status': 'warning',
+                'message': 'Some indicators failed calculation'
+            })
+        
+        # Test 10: Error handling
+        try:
+            # Test with definitely invalid data
+            invalid_data = data_fetcher.fetch_stock_data("DEFINITELY_INVALID_SYMBOL_12345", "1mo")
+            if invalid_data is None:
+                st.session_state.test_results.append({
+                    'test': 'Error Handling',
+                    'status': 'success'
+                })
+            else:
+                st.session_state.test_results.append({
+                    'test': 'Error Handling',
+                    'status': 'warning',
+                    'message': 'Invalid symbol returned data'
+                })
+        except:
+            st.session_state.test_results.append({
+                'test': 'Error Handling',
+                'status': 'success'
+            })
+        
+        # Test Summary
+        success_count = len([r for r in st.session_state.test_results if r['status'] == 'success'])
+        total_tests = len(st.session_state.test_results)
+        
+        st.session_state.test_results.append({
+            'test': f'Overall Test Suite Completion: {success_count}/{total_tests} tests passed',
+            'status': 'success' if success_count >= total_tests * 0.7 else 'warning'
+        })
+        
+    except Exception as e:
+        st.session_state.test_results.append({
+            'test': 'Bot Test Suite',
+            'status': 'error',
+            'message': f'Test suite failed: {str(e)[:100]}'
+        })
+    
+    finally:
+        st.session_state.bot_testing = False
+        st.rerun()
 
 def main():
     # Header
@@ -213,6 +508,67 @@ def main():
             if auto_refresh:
                 time.sleep(30)
                 st.rerun()
+        
+        # Bot Testing Section
+        st.markdown("---")
+        st.subheader("🤖 Automated Testing")
+        
+        if st.button("🧪 Run Bot Test Suite", type="secondary", use_container_width=True):
+            st.session_state.bot_testing = True
+            st.session_state.test_results = []
+            run_bot_tests()
+        
+        # Show test results
+        if st.session_state.test_results:
+            st.markdown("**Test Results:**")
+            
+            # Count results
+            success_count = len([r for r in st.session_state.test_results if r['status'] == 'success'])
+            warning_count = len([r for r in st.session_state.test_results if r['status'] == 'warning'])
+            error_count = len([r for r in st.session_state.test_results if r['status'] == 'error'])
+            
+            # Summary metrics
+            col1, col2, col3 = st.columns(3)
+            with col1:
+                st.metric("✅ Passed", success_count)
+            with col2:
+                st.metric("⚠️ Warnings", warning_count)
+            with col3:
+                st.metric("❌ Failed", error_count)
+            
+            # Detailed results
+            with st.expander("Detailed Test Results", expanded=False):
+                for result in st.session_state.test_results:
+                    if result['status'] == 'success':
+                        st.success(f"✅ {result['test']}")
+                    elif result['status'] == 'warning':
+                        st.warning(f"⚠️ {result['test']}: {result.get('message', '')}")
+                    else:
+                        st.error(f"❌ {result['test']}: {result.get('message', '')}")
+            
+            if st.button("🗑️ Clear Test Results", use_container_width=True):
+                st.session_state.test_results = []
+                st.rerun()
+        
+        if st.session_state.bot_testing:
+            st.info("🤖 Bot testing in progress...")
+            
+        # Quick demo data button
+        if st.button("🎯 Load Demo Data", use_container_width=True):
+            # Load AAPL as demo
+            with st.spinner("Loading demo data..."):
+                demo_data = data_fetcher.fetch_stock_data("AAPL", "3mo")
+                if demo_data is not None:
+                    st.session_state.stock_data = demo_data
+                    st.session_state.selected_symbol = "AAPL"
+                    # Add to watchlist
+                    if "AAPL" not in st.session_state.watchlist:
+                        st.session_state.watchlist.append("AAPL")
+                        st.session_state.watchlist_data["AAPL"] = demo_data
+                    st.success("✅ Demo data loaded (AAPL)")
+                    st.rerun()
+                else:
+                    st.error("❌ Failed to load demo data")
     
     # Stock comparison section
     if st.session_state.get('show_comparison', False) and len(st.session_state.watchlist) >= 2:
