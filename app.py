@@ -7,6 +7,7 @@ import yfinance as yf
 from datetime import datetime, timedelta
 import numpy as np
 import io
+import time
 from utils.data_fetcher import StockDataFetcher
 from utils.chart_utils import ChartGenerator
 from utils.styling import apply_custom_css
@@ -124,34 +125,60 @@ def main():
             st.markdown("---")
             st.subheader("📋 My Watchlist")
             
-            # Display watchlist stocks
+            # Display watchlist stocks with live status
             for i, watch_symbol in enumerate(st.session_state.watchlist):
-                col1, col2, col3 = st.columns([3, 1, 1])
+                # Get live status
+                live_status = data_fetcher.get_live_status(watch_symbol)
+                
+                col1, col2, col3, col4 = st.columns([3, 2, 1, 1])
                 
                 with col1:
-                    if watch_symbol in st.session_state.watchlist_data:
+                    if live_status:
+                        price_color = "🟢" if live_status['price_change'] >= 0 else "🔴"
+                        st.markdown(f"**{watch_symbol}** - ${live_status['current_price']:.2f} {price_color}")
+                        st.caption(f"{live_status['trend']} • {live_status['market_status']}")
+                    elif watch_symbol in st.session_state.watchlist_data:
                         current_price = st.session_state.watchlist_data[watch_symbol]['Close'].iloc[-1]
                         st.write(f"**{watch_symbol}** - ${current_price:.2f}")
                     else:
                         st.write(f"**{watch_symbol}**")
                 
                 with col2:
+                    if live_status:
+                        change_color = "green" if live_status['price_change'] >= 0 else "red"
+                        st.markdown(f"<span style='color: {change_color}'>{'+'if live_status['price_change'] >= 0 else ''}{live_status['price_change']:.2f} ({live_status['price_change_pct']:.2f}%)</span>", unsafe_allow_html=True)
+                        st.caption(f"Updated: {live_status['last_updated']}")
+                
+                with col3:
                     if st.button("📊", key=f"analyze_{i}", help=f"Analyze {watch_symbol}"):
                         st.session_state.stock_data = st.session_state.watchlist_data[watch_symbol]
                         st.session_state.selected_symbol = watch_symbol
                         st.rerun()
                 
-                with col3:
+                with col4:
                     if st.button("🗑️", key=f"remove_{i}", help=f"Remove {watch_symbol}"):
                         st.session_state.watchlist.remove(watch_symbol)
                         if watch_symbol in st.session_state.watchlist_data:
                             del st.session_state.watchlist_data[watch_symbol]
                         st.rerun()
             
-            # Compare stocks button
-            if len(st.session_state.watchlist) >= 2:
-                if st.button("📈 Compare All Stocks", type="secondary", use_container_width=True):
-                    st.session_state.show_comparison = True
+            # Action buttons for watchlist
+            col1, col2 = st.columns(2)
+            
+            with col1:
+                if len(st.session_state.watchlist) >= 2:
+                    if st.button("📈 Compare All Stocks", type="secondary", use_container_width=True):
+                        st.session_state.show_comparison = True
+            
+            with col2:
+                if st.button("🔄 Refresh Live Data", use_container_width=True):
+                    st.rerun()
+            
+            # Auto-refresh option
+            auto_refresh = st.checkbox("🔄 Auto-refresh every 30 seconds", value=False)
+            if auto_refresh:
+                time.sleep(30)
+                st.rerun()
     
     # Stock comparison section
     if st.session_state.get('show_comparison', False) and len(st.session_state.watchlist) >= 2:
@@ -257,6 +284,50 @@ def main():
             fig = chart_generator.create_volume_chart(stock_data, symbol)
         
         st.plotly_chart(fig, use_container_width=True)
+        
+        # Stock Vision/Insights section
+        st.header("🔮 Stock Vision & Insights")
+        
+        with st.spinner("Generating insights..."):
+            insights = data_fetcher.generate_stock_insights(symbol, stock_data)
+        
+        # Company information
+        col1, col2 = st.columns(2)
+        
+        with col1:
+            st.subheader("📊 Company Overview")
+            st.write(f"**Company:** {insights.get('company_name', symbol)}")
+            st.write(f"**Sector:** {insights.get('sector', 'N/A')}")
+            st.write(f"**Industry:** {insights.get('industry', 'N/A')}")
+            
+            if insights.get('market_cap'):
+                market_cap_b = insights['market_cap'] / 1e9
+                st.write(f"**Market Cap:** ${market_cap_b:.2f}B")
+            
+            if insights.get('pe_ratio'):
+                st.write(f"**P/E Ratio:** {insights['pe_ratio']:.2f}")
+        
+        with col2:
+            # Live status for current stock
+            live_status = data_fetcher.get_live_status(symbol)
+            if live_status:
+                st.subheader("📡 Live Status")
+                price_color = "🟢" if live_status['price_change'] >= 0 else "🔴"
+                st.markdown(f"**Current Price:** ${live_status['current_price']:.2f} {price_color}")
+                
+                change_color = "green" if live_status['price_change'] >= 0 else "red"
+                st.markdown(f"**Change:** <span style='color: {change_color}'>{'+'if live_status['price_change'] >= 0 else ''}{live_status['price_change']:.2f} ({live_status['price_change_pct']:.2f}%)</span>", unsafe_allow_html=True)
+                
+                st.write(f"**Trend:** {live_status['trend']}")
+                st.write(f"**Market:** {live_status['market_status']}")
+                st.caption(f"Last updated: {live_status['last_updated']}")
+        
+        # AI-powered insights
+        if insights.get('insights'):
+            st.subheader("🧠 AI Analysis")
+            
+            for insight in insights['insights']:
+                st.info(insight)
         
         # Technical indicators
         st.header("📈 Technical Analysis")

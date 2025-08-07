@@ -2,7 +2,7 @@
 
 ## Overview
 
-This is a Streamlit-based stock analysis dashboard that provides real-time financial data visualization and comprehensive metrics. The application allows users to search for stock symbols, fetch historical data from Yahoo Finance, and display interactive charts with professional styling. The system is designed as a modular web application with separate utility components for data fetching, chart generation, and UI styling.
+This is a comprehensive Streamlit-based stock analysis dashboard featuring real-time financial data, multi-stock watchlist management, and AI-powered insights. The application provides live market status tracking, stock comparison tools, and intelligent analysis recommendations. Users can build personal watchlists, compare multiple stocks, and receive automated insights based on technical indicators and market data. The system integrates Yahoo Finance API for authentic financial data and implements professional dark theme styling.
 
 ## User Preferences
 
@@ -49,13 +49,22 @@ Preferred communication style: Simple, everyday language.
 - **Plotly**: Interactive charting library for financial visualizations
 
 ### Data Sources
-- **Yahoo Finance API**: Primary data source accessed through yfinance library
-- **yfinance**: Python wrapper for Yahoo Finance API providing historical and real-time stock data
+- **Yahoo Finance API**: Primary data source accessed through yfinance library providing real-time and historical data
+- **yfinance**: Python wrapper for Yahoo Finance API with live market status and company information
+
+### New Features (August 2025)
+- **Multi-Stock Watchlist**: Personal stock tracking with live price updates and trend indicators
+- **Live Market Status**: Real-time market open/closed status and price change tracking
+- **AI-Powered Insights**: Automated technical analysis with trend detection and risk assessment
+- **Stock Comparison**: Normalized performance comparison charts for multiple stocks
+- **Auto-Refresh**: Optional automatic data refresh functionality for live monitoring
 
 ### UI Components
-- **Plotly Express & Graph Objects**: Advanced charting capabilities for financial data visualization
-- **Custom CSS**: Professional styling system for enhanced user experience
+- **Plotly Express & Graph Objects**: Advanced charting capabilities including comparison charts
+- **Custom CSS**: Professional dark theme with live status indicators and color-coded price changes
+- **Live Status Display**: Real-time price updates with trend arrows and market status badges
 
 ### Development Tools
-- **datetime**: Time series data handling for stock market analysis
-- **io**: Data input/output operations for potential future file handling features
+- **datetime**: Time series data handling and market hours calculation
+- **io**: Data input/output operations for CSV/JSON export functionality
+- **time**: Auto-refresh timing for live data updates
