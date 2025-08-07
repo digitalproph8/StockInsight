@@ -101,10 +101,18 @@ def main():
         
         with col1:
             current_price = stock_data['Close'].iloc[-1]
+            # Calculate price change if we have at least 2 data points
+            if len(stock_data) >= 2:
+                prev_price = stock_data['Close'].iloc[-2]
+                price_change_pct = ((current_price - prev_price) / prev_price * 100)
+                delta_value = f"{price_change_pct:.2f}%"
+            else:
+                delta_value = None
+            
             st.metric(
                 label="Current Price",
                 value=f"${current_price:.2f}",
-                delta=f"{((current_price - stock_data['Close'].iloc[-2]) / stock_data['Close'].iloc[-2] * 100):.2f}%"
+                delta=delta_value
             )
         
         with col2:
